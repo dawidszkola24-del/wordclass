@@ -2388,12 +2388,17 @@ let wcOwnGrammar=[];
 const wcOwnTenses=new Set(['simple','continuous','grammar']);
 let wcOwnPools={};
 const wcGrammarKey=v=>String(v||'').normalize('NFKC').trim().toLowerCase().replace(/^to\s+/,'').replace(/\s+/g,' ');
+const wcGrammarWords=v=>' '+wcGrammarKey(v).replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
+function wcGrammarMatches(r,keys){
+ const fields=[r.sentence,r.hint,r.answer].map(wcGrammarWords);
+ return [...keys].some(k=>k && fields.some(f=>f.includes(wcGrammarWords(k))));
+}
 function wcPrepareOwnGrammar(sequence,pairs){
  const keys=new Set(pairs.map(p=>wcGrammarKey(p[0])));
  wcOwnPools={};
  for(const t of wcOwnTenses){
   const unique=new Map();
-  for(const r of wcOwnGrammar){if((t==='grammar'||r.tense===t)&&keys.has(wcGrammarKey(r.hint))&&r.answer&&r.sentence)unique.set(JSON.stringify([r.tense,r.sentence,r.hint,r.answer]),r);}
+  for(const r of wcOwnGrammar){if((t==='grammar'||r.tense===t)&&wcGrammarMatches(r,keys)&&r.answer&&r.sentence)unique.set(JSON.stringify([r.tense,r.sentence,r.hint,r.answer]),r);}
   wcOwnPools[t]=[...unique.values()];
  }
  for(const t of wcOwnTenses){const n=sequence.filter(x=>x===t).length;if(n>wcOwnPools[t].length)throw Error((t==='grammar'?'Gramatyka mieszana':wcTenseName(t))+': potrzeba '+n+' pasujących zdań, dostępnych '+wcOwnPools[t].length+'. Dodaj zdania do notesu lub zmniejsz licznik.');}
@@ -2402,7 +2407,7 @@ const wcTenseName=t=>t==='simple'?'Present Simple':'Present Continuous';
 function wcTenseTask(type,r){return {type:'open',question:r.sentence+' ('+r.hint+')',answer:r.answer,points:1,instruction:wcTenseName(r.tense||type)+' — uzupełnij lukę poprawną formą czasownika z nawiasu.'};}
 (function(){
  const panel=wcEl('section');panel.className='wc-grammar-panel';
- panel.innerHTML=`<h3>📚 Notes gramatyczny</h3><p>Wybierz czas, wpisz zdanie z jedną luką, czasownik i poprawną odpowiedź. Generator Present Simple, Present Continuous i gramatyki mieszanej korzysta wyłącznie z Twoich zdań. Wpisz słówka angielskie w generatorze; czasownik z notesu musi pasować do angielskiego słówka (np. clean lub to clean). Własne zdania zapisują się w tej przeglądarce.</p><div class="wc-notebook-tabs"><button type="button" id="wcTabSimple">📘 Present Simple</button><button type="button" id="wcTabContinuous">📙 Present Continuous</button></div><h4 id="wcNotebookTitle"></h4><div class="wc-grammar-fields"><input type="hidden" id="wcGT" value="simple"><label>Zdanie z luką<input id="wcGS" placeholder="She ____ to school every day."></label><label>Czasownik<input id="wcGV" placeholder="go"></label><label>Poprawna odpowiedź<input id="wcGA" placeholder="goes"></label></div><button type="button" id="wcGAdd">+ Zapisz zdanie</button><button type="button" class="secondary" id="wcGCancel">Wyczyść formularz</button><details open><summary>Wklej 100 lub więcej zdań naraz</summary><p>Wybierz czas powyżej. Każdy wiersz: zdanie z luką | czasownik | odpowiedź</p><textarea id="wcGBulk" rows="12" placeholder="She ____ to school every day. | go | goes"></textarea><button type="button" id="wcGBAdd">Dodaj wszystkie</button></details><p id="wcGStatus" role="status"></p><div id="wcGList"></div><details><summary>Inne własne zadania gramatyczne</summary><p>Zdanie z luką | odpowiedź (każde w osobnym wierszu). Użyj licznika własnych zadań.</p><textarea id="wcCustomGrammar" rows="4"></textarea></details>`;
+ panel.innerHTML=`<h3>📚 Notes gramatyczny</h3><p>Wybierz czas, wpisz zdanie z jedną luką, czasownik i poprawną odpowiedź. Generator Present Simple, Present Continuous i gramatyki mieszanej korzysta wyłącznie z Twoich zdań. Wpisz słówka angielskie w generatorze; angielskie słówko musi występować w zdaniu, czasowniku lub odpowiedzi (np. bus driver). Własne zdania zapisują się w tej przeglądarce.</p><div class="wc-notebook-tabs"><button type="button" id="wcTabSimple">📘 Present Simple</button><button type="button" id="wcTabContinuous">📙 Present Continuous</button></div><h4 id="wcNotebookTitle"></h4><div class="wc-grammar-fields"><input type="hidden" id="wcGT" value="simple"><label>Zdanie z luką<input id="wcGS" placeholder="She ____ to school every day."></label><label>Czasownik<input id="wcGV" placeholder="go"></label><label>Poprawna odpowiedź<input id="wcGA" placeholder="goes"></label></div><button type="button" id="wcGAdd">+ Zapisz zdanie</button><button type="button" class="secondary" id="wcGCancel">Wyczyść formularz</button><details open><summary>Wklej 100 lub więcej zdań naraz</summary><p>Wybierz czas powyżej. Każdy wiersz: zdanie z luką | czasownik | odpowiedź</p><textarea id="wcGBulk" rows="12" placeholder="She ____ to school every day. | go | goes"></textarea><button type="button" id="wcGBAdd">Dodaj wszystkie</button></details><p id="wcGStatus" role="status"></p><div id="wcGList"></div><details><summary>Inne własne zadania gramatyczne</summary><p>Zdanie z luką | odpowiedź (każde w osobnym wierszu). Użyj licznika własnych zadań.</p><textarea id="wcCustomGrammar" rows="4"></textarea></details>`;
  $('wcTaskTiles').after(panel);let editing=-1;
  function load(){try{const x=JSON.parse(localStorage.getItem('wcGrammarNotesV1:'+user?.id)||'[]');wcOwnGrammar=Array.isArray(x)?x:[];}catch(e){wcOwnGrammar=[];}render();}
  function persist(){try{localStorage.setItem('wcGrammarNotesV1:'+user?.id,JSON.stringify(wcOwnGrammar));$('wcGStatus').textContent='Zapisano.';}catch(e){$('wcGStatus').textContent='Nie udało się zapisać na urządzeniu.';}render();}
