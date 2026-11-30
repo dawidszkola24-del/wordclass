@@ -1125,14 +1125,9 @@ const wcTaskTypes = [
   {id:'closed',name:'Zamknięte ABCD',icon:'🔵',color:'#3159d8',bg:'#eaf0ff',desc:'Wybierz poprawną odpowiedź'},
   {id:'open',name:'Otwarte',icon:'🟣',color:'#8545ce',bg:'#f2eaff',desc:'Wpisz tłumaczenie'},
   {id:'matching',name:'Łączenie w pary',icon:'🟢',color:'#087e72',bg:'#e2f7f1',desc:'Dopasuj wyrazy'},
-  {id:'scramble',name:'Rozsypanka literowa',icon:'🔤',color:'#b9660e',bg:'#fff0dc',desc:'Ułóż słowo z liter'},
-  {id:'simple',name:'Present Simple',icon:'📘',color:'#3159d8',bg:'#eaf0ff',desc:'Uzupełnij zdania o zwyczajach'},
-  {id:'continuous',name:'Present Continuous',icon:'📙',color:'#8545ce',bg:'#f2eaff',desc:'Uzupełnij zdania o czynnościach teraz'},
-  {id:'grammar',name:'Gramatyka – czasy mieszane',icon:'📘',color:'#6941a5',bg:'#f2eaff',desc:'Wstaw formę czasownika'},
-  {id:'grammarchoice',name:'Gramatyka ABCD',icon:'📗',color:'#087e72',bg:'#e2f7f1',desc:'Wybierz poprawną formę'},
+  {id:'grammar',name:'Present Simple i Present Continuous',icon:'📘',color:'#6941a5',bg:'#f2eaff',desc:'Wstaw formę czasownika'},
   {id:'transform',name:'Pytania i przeczenia',icon:'✍️',color:'#6941a5',bg:'#f2eaff',desc:'Przekształć zdanie'},
   {id:'verbs',name:'Trzy formy czasowników',icon:'📚',color:'#3159d8',bg:'#eaf0ff',desc:'Uzupełnij brakujące formy'},
-  {id:'customgrammar',name:'Własne zadania gramatyczne',icon:'📝',color:'#6941a5',bg:'#f2eaff',desc:'Losuj z własnej bazy przykładów'},
   {id:'truefalse',name:'Prawda / Fałsz',icon:'🟩',color:'#327d35',bg:'#e7f6e7',desc:'Oceń poprawność pary'}
 ];
 const wcChosenTasks = new Set();
@@ -1232,7 +1227,7 @@ function wcPaperTask(q,index){
   const heading=wcEl('div');heading.style.cssText='display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:9px';
   const title=wcEl('strong','Zadanie '+(index+1)+'. '+(q.instruction||wcDefaultInstructions[q.type]));
   title.style.cssText='font-size:14px;white-space:pre-wrap';
-  const points=wcEl('strong',q.points+'p/');points.style.cssText='font-size:14px;white-space:nowrap';
+  const points=wcEl('strong','('+q.points+'p)');points.style.cssText='font-size:14px;white-space:nowrap';
   heading.append(title,points);wrap.append(heading);
   if(q.type==='matching'||q.type==='numbers'){
     const grid=wcEl('div');grid.className='wc-paper-matching';
@@ -1744,7 +1739,7 @@ const wcFreeGuessDictionary = {
       const item=wcEl('div');item.className='wc-print-task';
       const heading=wcEl('div');heading.style.cssText='display:flex;justify-content:space-between;gap:12px';
       heading.style.borderBottom='2px solid #334155';heading.style.paddingBottom='7px';heading.style.marginBottom='12px';
-      heading.append(wcEl('strong','Zadanie '+(i+1)+'. '+q.instruction),wcEl('strong',q.points+' pkt'));item.append(heading);
+      heading.append(wcEl('strong','Zadanie '+(i+1)+'. '+q.instruction),wcEl('strong','('+q.points+'p)'));item.append(heading);
       if(asKey){
         if(q.lines)item.append(wcEl('p',q.lines.map((l,j)=>(j+1)+'. '+(l.answer||'[nie wpisano odpowiedzi]')).join(' | ')));
         else item.append(wcEl('p',wcTaskAnswer(q)));
@@ -1753,9 +1748,9 @@ const wcFreeGuessDictionary = {
     });
     if(!asKey){
       const results=wcEl('div');results.style.cssText='margin-top:24px;border:2px solid #334155;border-radius:9px;padding:13px;break-inside:avoid';
-      results.append(wcEl('strong','TEST RESULTS'));
-      results.append(wcEl('p','Total score: ______ / '+wcPaperTotal(test)+' points     Percentage: ______ %'));
-      results.append(wcEl('p','Final grade:  ◯ 1   ◯ 2   ◯ 3   ◯ 4   ◯ 5   ◯ 6'));
+      results.append(wcEl('strong','WYNIKI SPRAWDZIANU'));
+      results.append(wcEl('p','Punkty: ______ / '+wcPaperTotal(test)+' pkt     Wynik: ______ %'));
+      results.append(wcEl('p','Ocena:  ◯ 1   ◯ 2   ◯ 3   ◯ 4   ◯ 5   ◯ 6'));
       section.append(results);
     }
     return section;
@@ -2251,7 +2246,7 @@ function wcOnlinePack(q){
  return out;
 }
 function wcOnlineRenderCounted(q,i,area){
- const box=wcEl('div');box.style.cssText='padding:12px;margin:10px 0;border:1px solid #ddd;border-radius:10px';box.append(wcEl('strong',(i+1)+'. '+(q.instruction||q.question)));if(q.type!=='guess'&&q.instruction&&q.question)box.append(wcEl('p',q.question));
+ const box=wcEl('div');box.style.cssText='padding:12px;margin:10px 0;border:1px solid #ddd;border-radius:10px';box.append(wcEl('strong','Zadanie '+(i+1)+'. '+(q.instruction||q.question)+' (1p)'));if(q.type!=='guess'&&q.instruction&&q.question)box.append(wcEl('p',q.question));
  let values=[];try{values=JSON.parse(q.answer||'[]');if(!Array.isArray(values))values=[];}catch(e){}
  const composite=!!(q.left||q.lines);const inputs=[];
  function save(){wcOnlineAnswers[String(i)]=composite?JSON.stringify(inputs.map(x=>wcNorm(x.value))):q.type==='guess'?inputs.map(x=>x.value).join(''):inputs[0].value;wcOnlineQueueSave();}
@@ -2381,11 +2376,11 @@ function wcGrammarPick(rows){const fresh=rows.filter(r=>!wcGrammarUsed.has(JSON.
 function wcGrammarRows(modeOverride){const topics=modeOverride?[modeOverride]:['simple','continuous'];const rows=[];const subjects=[['I','am',false],['She','is',true],['He','is',true],['They','are',false],['We','are',false],['Tom','is',true]];const verbs=[['play','plays','playing','football'],['read','reads','reading','a book'],['watch','watches','watching','TV'],['study','studies','studying','English'],['go','goes','going','to school'],['eat','eats','eating','lunch'],['write','writes','writing','a letter'],['run','runs','running','in the park'],['make','makes','making','dinner'],['swim','swims','swimming','in the pool']];for(const [sub,be,third] of subjects)for(const [base,thirdForm,ing,tail] of verbs){const simple=third?thirdForm:base,continuous=be+' '+ing;for(const mode of ['simple','continuous']){if(!topics.includes(mode)&&!topics.includes('mixed'))continue;const isS=mode==='simple',time=isS?'every day':'right now',answer=isS?simple:continuous;const choices=[...new Set([answer,isS?continuous:simple,ing,isS?(third?base:thirdForm):'am '+ing,'are '+ing,'is '+ing])].slice(0,4);const sentence=sub+' ____ '+tail+' '+time+'.';const statement=sub+' '+answer+' '+tail+' '+time+'.';const neg=isS?sub+' '+(third?'does not':'do not')+' '+base+' '+tail+' '+time+'.':sub+' '+be+' not '+ing+' '+tail+' '+time+'.';const aux=isS?(third?'Does':'Do'):be[0].toUpperCase()+be.slice(1);const question=aux+' '+(sub==='I'?'I':sub==='Tom'?'Tom':sub.toLowerCase())+' '+(isS?base:ing)+' '+tail+' '+time+'?';rows.push({sentence,hint:base,answer,choices,statement,neg,question});}}return rows;}
 function wcGrammarQuestion(type){if(type==='verbs'){const v=wcGrammarPick(wcGrammarVerbs);const given=Math.floor(Math.random()*3);return {type:'grammar',instruction:'Uzupełnij trzy formy czasownika (Infinitive – Past Simple – Past Participle). Podano: '+v[given]+' ('+['Infinitive','Past Simple','Past Participle'][given]+').',points:2,lines:v.map((answer,i)=>({sentence:['Infinitive','Past Simple','Past Participle'][i]+': ____',hint:'',answer})).filter((_,i)=>i!==given)};}
 if(type==='customgrammar'){const rows=$('wcCustomGrammar').value.split(/\r?\n/).map(x=>x.split('|').map(y=>y.trim())).filter(x=>x.length===2&&x.every(Boolean));if(!rows.length)throw Error('Dodaj własne przykłady w formacie: zdanie z luką | odpowiedź.');const [question,answer]=wcGrammarPick(rows);return {type:'open',question,answer,points:1,instruction:'Uzupełnij zadanie gramatyczne.'};}
-if(wcOwnTenses.has(type))return wcTenseTask(type,wcGrammarPick(wcOwnPools[type]));const rows=wcGrammarRows();const r=wcGrammarPick(rows);if(type==='grammarchoice')return {type:'closed',question:r.sentence+' ('+r.hint+')',answer:r.answer,choices:wcTeacherShuffle(r.choices),points:1,instruction:'Wybierz poprawną formę czasownika.'};if(type==='transform'){const neg=Math.random()<.5;return {type:'open',question:r.statement,answer:neg?r.neg:r.question,points:1,instruction:neg?'Utwórz przeczenie (pełna forma, bez skrótów).':'Utwórz pytanie.'};}return {type:'open',question:r.sentence+' ('+r.hint+')',answer:r.answer,points:1,instruction:'Wstaw poprawną formę czasownika.'};}
+if(wcOwnTenses.has(type))return wcTenseTask(type,wcGrammarPick(wcOwnPools[type]));const rows=wcGrammarRows();const r=wcGrammarPick(rows);if(type==='grammarchoice')return {type:'closed',question:r.sentence.replace(/_{3,}/,'________________')+' ('+r.hint+')',answer:r.answer,choices:wcTeacherShuffle(r.choices),points:1,instruction:'Wybierz poprawną formę czasownika.'};if(type==='transform'){const neg=Math.random()<.5;return {type:'open',question:r.statement,answer:neg?r.neg:r.question,points:1,instruction:neg?'Utwórz przeczenie (pełna forma, bez skrótów).':'Utwórz pytanie.'};}return {type:'open',question:r.sentence.replace(/_{3,}/,'________________')+' ('+r.hint+')',answer:r.answer,points:1,instruction:'Wstaw poprawną formę czasownika.'};}
 
 // Notes gramatyczny lokalny: nie zmienia schematu Supabase.
 let wcOwnGrammar=[];
-const wcOwnTenses=new Set(['simple','continuous','grammar']);
+const wcOwnTenses=new Set(['grammar']);
 let wcOwnPools={};
 const wcGrammarKey=v=>String(v||'').normalize('NFKC').trim().toLowerCase().replace(/^to\s+/,'').replace(/\s+/g,' ');
 const wcGrammarWords=v=>' '+wcGrammarKey(v).replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
@@ -2398,26 +2393,24 @@ function wcPrepareOwnGrammar(sequence,pairs){
  wcOwnPools={};
  for(const t of wcOwnTenses){
   const unique=new Map();
-  for(const r of wcOwnGrammar){if((t==='grammar'||r.tense===t)&&wcGrammarMatches(r,keys)&&r.answer&&r.sentence)unique.set(JSON.stringify([r.tense,r.sentence,r.hint,r.answer]),r);}
+  for(const r of wcOwnGrammar){if((t==='grammar'||r.tense===t)&&wcGrammarMatches(r,keys)&&r.answer&&r.sentence)unique.set(JSON.stringify([r.sentence,r.hint,r.answer]),r);}
   wcOwnPools[t]=[...unique.values()];
  }
  for(const t of wcOwnTenses){const n=sequence.filter(x=>x===t).length;if(n>wcOwnPools[t].length)throw Error((t==='grammar'?'Gramatyka mieszana':wcTenseName(t))+': potrzeba '+n+' pasujących zdań, dostępnych '+wcOwnPools[t].length+'. Dodaj zdania do notesu lub zmniejsz licznik.');}
 }
 const wcTenseName=t=>t==='simple'?'Present Simple':'Present Continuous';
-function wcTenseTask(type,r){return {type:'open',question:r.sentence+' ('+r.hint+')',answer:r.answer,points:1,instruction:wcTenseName(r.tense||type)+' — uzupełnij lukę poprawną formą czasownika z nawiasu.'};}
+function wcTenseTask(type,r){return {type:'open',question:r.sentence.replace(/_{3,}/,'________________')+' ('+r.hint+')',answer:r.answer,points:1,instruction:'Uzupełnij zdanie poprawną formą czasownika w czasie Present Simple lub Present Continuous.'};}
 (function(){
  const panel=wcEl('section');panel.className='wc-grammar-panel';
- panel.innerHTML=`<h3>📚 Notes gramatyczny</h3><p>Wybierz czas, wpisz zdanie z jedną luką, czasownik i poprawną odpowiedź. Generator Present Simple, Present Continuous i gramatyki mieszanej korzysta wyłącznie z Twoich zdań. Wpisz słówka angielskie w generatorze; angielskie słówko musi występować w zdaniu, czasowniku lub odpowiedzi (np. bus driver). Własne zdania zapisują się w tej przeglądarce.</p><div class="wc-notebook-tabs"><button type="button" id="wcTabSimple">📘 Present Simple</button><button type="button" id="wcTabContinuous">📙 Present Continuous</button></div><h4 id="wcNotebookTitle"></h4><div class="wc-grammar-fields"><input type="hidden" id="wcGT" value="simple"><label>Zdanie z luką<input id="wcGS" placeholder="She ____ to school every day."></label><label>Czasownik<input id="wcGV" placeholder="go"></label><label>Poprawna odpowiedź<input id="wcGA" placeholder="goes"></label></div><button type="button" id="wcGAdd">+ Zapisz zdanie</button><button type="button" class="secondary" id="wcGCancel">Wyczyść formularz</button><details open><summary>Wklej 100 lub więcej zdań naraz</summary><p>Wybierz czas powyżej. Każdy wiersz: zdanie z luką | czasownik | odpowiedź</p><textarea id="wcGBulk" rows="12" placeholder="She ____ to school every day. | go | goes"></textarea><button type="button" id="wcGBAdd">Dodaj wszystkie</button></details><p id="wcGStatus" role="status"></p><div id="wcGList"></div><details><summary>Inne własne zadania gramatyczne</summary><p>Zdanie z luką | odpowiedź (każde w osobnym wierszu). Użyj licznika własnych zadań.</p><textarea id="wcCustomGrammar" rows="4"></textarea></details>`;
+ panel.innerHTML=`<h3>📚 Notes gramatyczny — Present Simple i Present Continuous</h3><p>Wklej nawet 1000 zdań naraz. Każdy wiersz: zdanie z luką | czasownik | poprawna odpowiedź. Oba czasy w jednej liście. Generator dopasuje zdania do Twoich słówek. Zapis lokalny w przeglądarce.</p><textarea id="wcGBulk" rows="12" placeholder="An accountant ___ in an office. | work | works&#10;The accountant ___ now. | work | is working"></textarea><button type="button" id="wcGBAdd">Dodaj wszystkie zdania</button><p id="wcGStatus" role="status"></p><details><summary id="wcNotebookTitle">Zapisane zdania</summary><div id="wcGList"></div></details><div class="wc-grammar-fields"><label>Zdanie z luką<input id="wcGS"></label><label>Czasownik<input id="wcGV"></label><label>Poprawna odpowiedź<input id="wcGA"></label></div><button type="button" id="wcGAdd">+ Zapisz zdanie</button><button type="button" id="wcGCancel" class="secondary">Wyczyść formularz</button>`;
  $('wcTaskTiles').after(panel);let editing=-1;
  function load(){try{const x=JSON.parse(localStorage.getItem('wcGrammarNotesV1:'+user?.id)||'[]');wcOwnGrammar=Array.isArray(x)?x:[];}catch(e){wcOwnGrammar=[];}render();}
  function persist(){try{localStorage.setItem('wcGrammarNotesV1:'+user?.id,JSON.stringify(wcOwnGrammar));$('wcGStatus').textContent='Zapisano.';}catch(e){$('wcGStatus').textContent='Nie udało się zapisać na urządzeniu.';}render();}
- function row(sentence,hint,answer){sentence=sentence.trim();hint=hint.trim();answer=answer.trim();if((sentence.match(/_{3,}/g)||[]).length!==1||!hint||!answer||answer.length>150||sentence.length>500)throw Error('Podaj zdanie z jedną luką ____, czasownik i odpowiedź (do 150 znaków).');return {tense:$('wcGT').value,sentence,hint,answer};}
+ function row(sentence,hint,answer){sentence=sentence.trim();hint=hint.trim();answer=answer.trim();if((sentence.match(/_{3,}/g)||[]).length!==1||!hint||!answer||answer.length>150||sentence.length>500)throw Error('Podaj zdanie z jedną luką ____, czasownik i odpowiedź (do 150 znaków).');return {tense:'mixed',sentence,hint,answer};}
  function clear(){editing=-1;for(const id of ['wcGS','wcGV','wcGA'])$(id).value='';$('wcGAdd').textContent='+ Zapisz zdanie';}
- function render(){const list=$('wcGList');const t=$('wcGT').value;$('wcNotebookTitle').textContent='Notes — '+wcTenseName(t);$('wcTabSimple').setAttribute('aria-pressed',String(t==='simple'));$('wcTabContinuous').setAttribute('aria-pressed',String(t==='continuous'));list.replaceChildren(wcEl('p','Zapisane zdania: '+wcOwnGrammar.filter(r=>r.tense===t).length));wcOwnGrammar.forEach((r,i)=>{if(r.tense!==t)return;const line=wcEl('div');line.className='wc-grammar-entry';line.append(wcEl('span',wcTenseName(r.tense)+' · '+r.sentence+' ('+r.hint+') → '+r.answer));const edit=wcEl('button','Edytuj'),del=wcEl('button','Usuń');edit.type=del.type='button';edit.className='secondary';del.className='danger';edit.onclick=()=>{editing=i;$('wcGT').value=r.tense;$('wcGS').value=r.sentence;$('wcGV').value=r.hint;$('wcGA').value=r.answer;$('wcGAdd').textContent='Zapisz zmianę';};del.onclick=()=>{if(confirm('Usunąć zdanie?')){wcOwnGrammar.splice(i,1);clear();persist();}};line.append(edit,del);list.append(line);});}
- function switchTab(t){clear();$('wcGT').value=t;$('wcGBulk').value='';$('wcGStatus').textContent='';$('wcGS').placeholder=t==='simple'?'She ____ to school every day.':'She ____ to school now.';$('wcGA').placeholder=t==='simple'?'goes':'is going';render();}
- $('wcTabSimple').onclick=()=>switchTab('simple');$('wcTabContinuous').onclick=()=>switchTab('continuous');
+ function render(){const list=$('wcGList');$('wcNotebookTitle').textContent='Zapisane zdania: '+wcOwnGrammar.length;list.replaceChildren();wcOwnGrammar.forEach((r,i)=>{const line=wcEl('div');line.className='wc-grammar-entry';line.append(wcEl('span',r.sentence+' ('+r.hint+') → '+r.answer));const edit=wcEl('button','Edytuj'),del=wcEl('button','Usuń');edit.type=del.type='button';edit.onclick=()=>{editing=i;$('wcGS').value=r.sentence;$('wcGV').value=r.hint;$('wcGA').value=r.answer;$('wcGAdd').textContent='Zapisz zmianę';};del.onclick=()=>{if(confirm('Usunąć zdanie?')){wcOwnGrammar.splice(i,1);clear();persist();}};line.append(edit,del);list.append(line);});}
  $('wcGAdd').onclick=()=>{try{const r=row($('wcGS').value,$('wcGV').value,$('wcGA').value);if(editing<0)wcOwnGrammar.push(r);else wcOwnGrammar[editing]=r;clear();persist();}catch(e){$('wcGStatus').textContent=e.message;}};
  $('wcGCancel').onclick=clear;
- $('wcGBAdd').onclick=()=>{try{const rows=$('wcGBulk').value.split(/\r?\n/).filter(x=>x.trim()).map((x,i)=>{try{const parts=x.split('|');if(parts.length!==3)throw Error('Wymagane trzy części oddzielone |.');return row(...parts);}catch(e){throw Error('Wiersz '+(i+1)+': '+e.message);}});if(!rows.length)throw Error('Wpisz zdania.');wcOwnGrammar.push(...rows);$('wcGBulk').value='';persist();}catch(e){$('wcGStatus').textContent=e.message;}};
+ $('wcGBAdd').onclick=()=>{try{const rows=$('wcGBulk').value.split(/\r?\n/).filter(x=>x.trim()).map((x,i)=>{try{const parts=x.split('|');if(parts.length!==3)throw Error('Wymagane trzy części oddzielone |.');return row(...parts);}catch(e){throw Error('Wiersz '+(i+1)+': '+e.message);}});if(!rows.length)throw Error('Wpisz zdania.');const unique=new Map(wcOwnGrammar.map(r=>[JSON.stringify([r.sentence,r.hint,r.answer]),r]));for(const r of rows)unique.set(JSON.stringify([r.sentence,r.hint,r.answer]),r);wcOwnGrammar=[...unique.values()];$('wcGBulk').value='';persist();}catch(e){$('wcGStatus').textContent=e.message;}};
  render();const previous=openAdminSection;openAdminSection=function(id){previous(id);if(id==='adminTestGenerator'){clear();load();}};
 })();
