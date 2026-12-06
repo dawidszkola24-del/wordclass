@@ -913,6 +913,8 @@ function wcTestStart() {
   wcTestGroup = wcGroups[Math.floor(Math.random()*7)];
   const selected=wcStudentPicker.selected();
   if(!selected.length)return notice('Zaznacz słówka do testu.');
+  if(wcV14Mode.student==='quiz' && selected.length!==10)return notice('Kartkówka wymaga dokładnie 10 słówek.');
+  if(wcV14Mode.student==='exam' && selected.length<11)return notice('Sprawdzian wymaga minimum 11 słówek.');
   const shuffled=wcShuffle(selected);
   const direction=$('testDirection').value;
   const mode=$('testMode').value;
@@ -1747,7 +1749,7 @@ const wcFreeGuessDictionary = {
     });
     if(!asKey){
       const results=wcEl('div');results.style.cssText='margin-top:24px;border:2px solid #334155;border-radius:9px;padding:13px;break-inside:avoid';
-      results.append(wcEl('strong','WYNIKI SPRAWDZIANU'));
+      results.append(wcEl('strong',test.kind==='Kartkówka'?'WYNIKI KARTKÓWKI':'WYNIKI SPRAWDZIANU'));
       results.append(wcEl('p','Punkty: ______ / '+wcPaperTotal(test)+' pkt     Wynik: ______ %'));
       results.append(wcEl('p','Ocena:  ◯ 1   ◯ 2   ◯ 3   ◯ 4   ◯ 5   ◯ 6'));
       section.append(results);
@@ -1954,10 +1956,10 @@ async function wcOnlinePublish() {
   const button=$('wcOnlinePublish'); button.disabled=true;
   try {
 
-    const pairs=wcSequence().every(t=>wcGrammarTypes.has(t)&&!wcOwnTenses.has(t))?[]:wcOnlineParsePairs();
+    const pairs=wcV14Mode.admin==='quiz'?wcV14Pairs('admin'):wcSequence().every(t=>wcGrammarTypes.has(t)&&!wcOwnTenses.has(t))?[]:wcOnlineParsePairs();
     const start=$('wcOnlineFrom').value, end=$('wcOnlineTo').value;
     if (!start || !end) throw new Error('Ustaw datę i godzinę rozpoczęcia oraz zakończenia.');
-    const count=Number($('teacherTestCount').value);
+    const count=wcV14Mode.admin==='quiz'?10:Number($('teacherTestCount').value);
     const chosen=wcStudents.filter(s=>String(s.class_id)===String($('wcOnlineClass').value)&&wcOnlineChosen.get(s.id)?.checked).map(s=>({student_id:s.id,group:wcOnlineChosen.get(s.id).group,term:wcOnlineChosen.get(s.id).term}));
     if(!chosen.length)throw Error('Zaznacz przynajmniej jednego ucznia.');
     const grades=wcGradeThresholds();
@@ -2450,7 +2452,7 @@ const wcV12Admin=openAdminSection;openAdminSection=function(id){wcV12Admin(id);i
   async function save(action){const uid=owner;try{const {error}=await action;if(error)throw error;if(uid!==user?.id)return;const {data,error:err}=await db.from(table).select('*').order('created_at');if(err)throw err;if(uid!==user?.id)return;folders=data||[];render();}catch(e){notice('Nie zapisano: '+e.message);}}
   function render(){if(owner!==user?.id)return;panel.replaceChildren();panel.append(wcEl('h3','📁 Biblioteka słownictwa'));const f=folders.find(x=>x.id===active);const toolbar=wcEl('div');toolbar.className='wc-lib-actions';panel.append(toolbar);
    const status=wcEl('p');function update(){status.textContent='Wybrano '+selected.size+' • '+(selected.size?wcSelectionKind(selected.size):'Wybierz słówka');}update();
-   toolbar.append(button('Utwórz test z wybranych',()=>{if(!selected.size)return notice('Zaznacz słówka.');wcLibrarySource[role]=[...selected.values()];if(admin)openAdminSection('adminTestGenerator');else wcOpenStudentTab('test');picker.choose(wcLibrarySource[role]);}),button('Wyczyść wybór',()=>{selected.clear();render();}));panel.append(status);
+   toolbar.append(button('Utwórz test z wybranych',()=>{if(!selected.size)return notice('Zaznacz słówka.');wcLibrarySource[role]=[...selected.values()];wcV14Open(role,selected.size===10?'quiz':'exam');picker.choose(wcLibrarySource[role]);}),button('Wyczyść wybór',()=>{selected.clear();render();}));panel.append(status);
    if(!f){toolbar.prepend(button('+ Nowy folder',()=>{const name=prompt('Nazwa folderu');if(name?.trim())save(db.from(table).insert({owner_id:owner,name:name.trim(),words:[],color:colors[folders.length%4]}));}));const grid=wcEl('div');grid.className='wc-lib-grid';folders.forEach(row=>{const b=button('📁 '+row.name,()=>{active=row.id;render();});b.className='wc-lib-folder';b.style.borderLeft='6px solid '+(colors.includes(row.color)?row.color:colors[0]);b.append(wcEl('small',row.words.length+' słówek'));grid.append(b);});panel.append(grid);return;}
    toolbar.prepend(button('← Foldery',()=>{active=null;render();}));panel.append(wcEl('h3',f.name));const actions=wcEl('div');actions.className='wc-lib-actions';panel.append(actions);
    const patch=values=>save(db.from(table).update(values).eq('id',f.id).eq('owner_id',owner));
@@ -2464,4 +2466,49 @@ const wcV12Admin=openAdminSection;openAdminSection=function(id){wcV12Admin(id);i
   document.querySelectorAll('.logout').forEach(b=>b.addEventListener('click',()=>{epoch++;reset();panel.replaceChildren();}));
  }
  install('admin');install('student');
+})();
+
+// V14: dwa wejścia do istniejących generatorów, bez zmian bazy.
+const wcV14Mode={admin:'exam',student:'exam'};
+function wcV14Pairs(role){
+ const pairs=(role==='admin'?wcAdminPicker:wcStudentPicker).selected();
+ const unique=[...new Map(pairs.map(p=>[p[0].trim().toLowerCase(),p])).values()];
+ if(unique.length!==10||pairs.length!==10)throw Error('Kartkówka wymaga dokładnie 10 różnych słówek.');
+ return unique;
+}
+const wcV14OriginalGenerate=wcGenerateGroups;
+wcGenerateGroups=async function(groups){
+ if(wcV14Mode.admin!=='quiz')return wcV14OriginalGenerate(groups);
+ if(!groups.length)throw Error('Wybierz przynajmniej jedną grupę.');
+ const pairs=wcV14Pairs('admin'),direction=$('teacherTestDirection').value;
+ return groups.map(group=>({group,kind:'Kartkówka',title:$('teacherTestTitle').value.trim()||'Słownictwo angielskie',gradeThresholds:wcGradeThresholds(),questions:wcTeacherShuffle(pairs).map(p=>({...wcMakeTask('open',p,pairs,direction),instruction:'Przetłumacz podane słowo.',points:1}))}));
+};
+function wcV14Open(role,mode){
+ wcV14Mode[role]=mode;const admin=role==='admin',quiz=mode==='quiz';
+ const panel=$(admin?'adminTestGenerator':'test');
+ panel.querySelector('h3').textContent=quiz?'📝 Kartkówki':'📋 Sprawdziany';
+ panel.querySelector('p').textContent=quiz?'Wybierz dokładnie 10 różnych słówek.':'Wybierz słówka i przygotuj sprawdzian.';
+ if(admin){
+  $('wcTaskTiles').style.display=quiz?'none':'';
+  wcTeacherGenerated=[];$('teacherTestPreview').replaceChildren();$('teacherPrintTests').disabled=true;
+  $('teacherTestStatus').textContent='';
+  openAdminSection('adminTestGenerator');
+ }else{wcTest=[];$('testSheet').replaceChildren();$('checkTest').disabled=true;$('testResult').textContent='';wcOpenStudentTab('test');}
+}
+(function(){
+ for(const role of ['admin','student']){
+  const admin=role==='admin',tiles=$(role+'Tiles'),panel=$(admin?'adminTestGenerator':'test'),picker=admin?wcAdminPicker:wcStudentPicker;
+  const old=admin?[...tiles.querySelectorAll('button')].find(b=>b.textContent.includes('Generator testów A–G')):tiles.querySelector('[data-tab="test"]');
+  if(!old)continue;
+  function tile(mode,icon,title,desc){const b=wcEl('button');b.type='button';b.className='dashboard-tile';b.innerHTML='<span class="tile-icon">'+icon+'</span><strong>'+title+'</strong><small>'+desc+'</small><span class="tile-arrow">Otwórz →</span>';b.onclick=()=>wcV14Open(role,mode);return b;}
+  old.replaceWith(tile('quiz','📝','Kartkówki','Dokładnie 10 słówek'),tile('exam','📋','Sprawdziany',admin?'Grupy A–G, PDF i online':'Własne sprawdziany i PDF'));
+  const load=wcEl('button','📁 Wczytaj słówka z biblioteki');load.type='button';load.className='secondary';panel.querySelector('h3').after(load);
+  load.onclick=async()=>{const uid=user?.id;load.disabled=true;try{const {data,error}=await db.from('wordclass_vocab_folders').select('*').eq('owner_id',uid).order('created_at');if(error)throw error;if(uid!==user?.id)return;
+   const area=wcEl('div');area.className='wc-lib-actions';load.nextElementSibling?.classList.contains('wc-v14-folders')&&load.nextElementSibling.remove();area.classList.add('wc-v14-folders');load.after(area);
+   for(const f of data||[]){const b=wcEl('button','📁 '+f.name+' ('+f.words.length+')');b.type='button';b.className='secondary';b.onclick=()=>{if(uid!==user?.id)return;wcLibrarySource[role]=[...new Map([...wcLibrarySource[role],...f.words].map(p=>[p[0].trim().toLowerCase(),p])).values()];picker.render();b.disabled=true;};area.append(b);}
+   if(!area.children.length)area.append(wcEl('p','Brak folderów. Dodaj je w bibliotece.'));
+  }catch(e){notice(e.message);}finally{load.disabled=false;}};
+  document.querySelectorAll('.logout').forEach(b=>b.addEventListener('click',()=>panel.querySelector('.wc-v14-folders')?.remove()));
+ }
+ const start=$('makeTest').onclick;$('makeTest').onclick=()=>{if(wcV14Mode.student==='quiz'){try{wcV14Pairs('student');}catch(e){return notice(e.message);}}start();};
 })();
