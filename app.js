@@ -912,8 +912,9 @@ $('checkVerb').onclick=()=>{
 function wcTestStart() {
   if (!wcWords.length) return notice('Najpierw zapisz słówka.');
   wcTestGroup = wcGroups[Math.floor(Math.random()*7)];
-  const amount=$('testCount').value==='all'?wcWords.length:Number($('testCount').value);
-  const shuffled=wcShuffle(wcWords).slice(0,amount);
+  const selected=wcStudentPicker.selected();
+  if(!selected.length)return notice('Zaznacz słówka do testu.');
+  const shuffled=wcShuffle(selected);
   const direction=$('testDirection').value;
   const mode=$('testMode').value;
   wcTest=shuffled.map(pair=>{
@@ -921,7 +922,7 @@ function wcTestStart() {
     return {question:reverse?pair[1]:pair[0],answer:reverse?pair[0]:pair[1],mode};
   });
   const sheet=$('testSheet'); sheet.replaceChildren();
-  sheet.append(wcEl('h3','🎲 Grupa '+wcTestGroup));
+  sheet.append(wcEl('h3',wcSelectionKind(shuffled.length)+' — Grupa '+wcTestGroup));
   wcTest.forEach((item,i)=>{
     const wrap=wcEl('div'); wrap.style.margin='14px 0';
     wrap.append(wcEl('strong',(i+1)+'. '+item.question));
@@ -930,7 +931,7 @@ function wcTestStart() {
     }else{
       const select=wcEl('select');select.dataset.question=String(i);
       select.append(wcEl('option','Wybierz odpowiedź'));
-      const choices=wcShuffle([item.answer,...wcShuffle(wcWords.map(p=>p[0]).concat(wcWords.map(p=>p[1])).filter(v=>wcNorm(v)!==wcNorm(item.answer))).slice(0,3)]);
+      const choices=wcShuffle([item.answer,...wcShuffle(selected.map(p=>p[0]).concat(selected.map(p=>p[1])).filter(v=>wcNorm(v)!==wcNorm(item.answer))).slice(0,3)]);
       choices.forEach(choice=>{const option=wcEl('option',choice);option.value=choice;select.append(option);});
       wrap.append(select);
     }
@@ -1194,7 +1195,9 @@ function wcTeacherParse(){
   const lines=$('teacherTestWords').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   const pairs=lines.map(line=>line.split(/\s+-\s+/).map(x=>x.trim()));
   if(!pairs.length||pairs.length>100||pairs.some(p=>p.length!==2||!p.every(Boolean)))throw Error('Wpisz 1–100 par, np. apple - jabłko.');
-  return pairs;
+  const selected=wcAdminPicker.selected();
+  if(!selected.length)throw Error('Zaznacz słówka do testu.');
+  return selected;
 }
 // Papierowe arkusze: edytowalne polecenia i punkty, układ dopasowań w dwóch kolumnach.
 const wcPaperKinds = ['Kartkówka','Sprawdzian','Test','Egzamin'];
@@ -1821,7 +1824,7 @@ const wcFreeGuessDictionary = {
           pickedPairsByGroup.set(group,picked);
           byGroup.set(group,sequence.map((type,i)=>createQuestion(type,picked[i],pairs,direction)));
         }
-        return {group,kind:$('wcPaperKind').value,title:$('teacherTestTitle').value.trim()||'Sprawdzian z angielskiego',gradeThresholds:wcGradeThresholds(),questions:byGroup.get(group).map(q=>JSON.parse(JSON.stringify(q))),_sourcePairs:byGroup.get(group).map((q,i)=>pickedPairsByGroup.get(group)[i])};
+        return {group,kind:pairs.length?wcSelectionKind(pairs.length):$('wcPaperKind').value,title:$('teacherTestTitle').value.trim()||'Słownictwo angielskie',gradeThresholds:wcGradeThresholds(),questions:byGroup.get(group).map(q=>JSON.parse(JSON.stringify(q))),_sourcePairs:byGroup.get(group).map((q,i)=>pickedPairsByGroup.get(group)[i])};
       });
       generatedTests.forEach(t=>t.questions.forEach((q,i)=>{
         if(q.type!=='guess')return;
@@ -1886,12 +1889,7 @@ const wcOnlineRpc = async (name, params = {}) => {
   return data;
 };
 function wcOnlineStopTimer() { if (wcOnlineTimer) clearInterval(wcOnlineTimer); wcOnlineTimer = null; }
-function wcOnlineParsePairs() {
-  const lines = $('teacherTestWords').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
-  const pairs = lines.map(line => line.split(/\s+-\s+/).map(x=>x.trim()));
-  if (!pairs.length || pairs.length>100 || pairs.some(x=>x.length!==2||!x.every(Boolean))) throw new Error('Wpisz 1–100 par w formacie: apple - jabłko');
-  return pairs;
-}
+function wcOnlineParsePairs() { return wcTeacherParse(); }
 function wcOnlineBuildUI() {
   const panel = $('adminTestGenerator');
   const section = document.createElement('section');
@@ -2415,3 +2413,26 @@ function wcTenseTask(type,r){return {type:'open',question:r.sentence.replace(/_{
  $('wcGBAdd').onclick=()=>{try{const rows=$('wcGBulk').value.split(/\r?\n/).filter(x=>x.trim()).map((x,i)=>{try{const parts=x.split('|');if(parts.length!==3)throw Error('Wymagane trzy części oddzielone |.');return row(...parts);}catch(e){throw Error('Wiersz '+(i+1)+': '+e.message);}});if(!rows.length)throw Error('Wpisz zdania.');const unique=new Map(wcOwnGrammar.map(r=>[JSON.stringify([r.sentence,r.hint,r.answer]),r]));for(const r of rows)unique.set(JSON.stringify([r.sentence,r.hint,r.answer]),r);wcOwnGrammar=[...unique.values()];$('wcGBulk').value='';persist();}catch(e){$('wcGStatus').textContent=e.message;}};
  render();const previous=openAdminSection;openAdminSection=function(id){previous(id);if(id==='adminTestGenerator'){clear();load();}};
 })();
+
+// V12 — ręczny wybór słownictwa (bez zmian schematu Supabase).
+function wcSelectionKind(n){return n===10?'Kartkówka':n>10?'Sprawdzian':'Test własny';}
+function wcBuildWordPicker(anchor,source,owner){
+ const panel=wcEl('section');panel.className='wc-word-picker';
+ panel.innerHTML='<h3>Wybierz słówka do testu</h3><p class="wc-picker-status" aria-live="polite"></p><input type="search" placeholder="Szukaj po polsku lub angielsku" aria-label="Szukaj słówka"><div class="wc-picker-actions"></div><div class="wc-picker-list"></div>';
+ anchor.after(panel);const status=panel.querySelector('p'),search=panel.querySelector('input'),actions=panel.querySelector('.wc-picker-actions'),list=panel.querySelector('.wc-picker-list');
+ let rows=[],chosen=new Set(),lastOwner=null;
+ const key=p=>JSON.stringify(p);
+ function sync(){const current=owner();if(current!==lastOwner){chosen.clear();search.value='';lastOwner=current;}rows=[...new Map(source().map(p=>[key(p),p])).values()];const valid=new Set(rows.map(key));chosen=new Set([...chosen].filter(k=>valid.has(k)));}
+ function update(){status.textContent='Wybrano '+chosen.size+' / '+rows.length+' • '+(chosen.size?wcSelectionKind(chosen.size):'Wybierz słówka');}
+ function render(){sync();list.replaceChildren();const q=search.value.toLocaleLowerCase().trim();for(const p of rows){if(!p.join(' ').toLocaleLowerCase().includes(q))continue;const label=wcEl('label');const input=wcEl('input');input.type='checkbox';input.checked=chosen.has(key(p));input.onchange=()=>{if(input.checked)chosen.add(key(p));else chosen.delete(key(p));update();};label.append(input,wcEl('span',p.join(' — ')));list.append(label);}if(!list.children.length)list.append(wcEl('p',rows.length?'Brak wyników.':'Najpierw dodaj słówka.'));update();}
+ function button(text,fn){const b=wcEl('button',text);b.type='button';b.className='secondary';b.onclick=()=>{sync();fn();render();};actions.append(b);}
+ button('Zaznacz wszystkie',()=>{chosen=new Set(rows.map(key));});button('Wylosuj 10',()=>{if(rows.length<10)return notice('Potrzeba co najmniej 10 różnych par.');chosen=new Set(wcShuffle([...rows]).slice(0,10).map(key));});button('Odznacz wszystkie',()=>chosen.clear());search.oninput=render;render();return {render,selected(){sync();return rows.filter(p=>chosen.has(key(p)));}};
+}
+const wcStudentPicker=wcBuildWordPicker($('testCount').closest('label'),()=>wcWords,()=>user?.id);
+$('testCount').closest('label').hidden=true;$('testCount').closest('label').style.display='none';
+$('test').querySelector('p').textContent='Zaznacz słówka z notesu. Dokładnie 10 = kartkówka, 11 lub więcej = sprawdzian.';
+const wcAdminPicker=wcBuildWordPicker($('teacherTestWords'),()=> $('teacherTestWords').value.split(/\r?\n/).map(x=>x.trim().split(/\s+-\s+/).map(v=>v.trim())).filter(p=>p.length===2&&p.every(Boolean)).slice(0,100),()=>user?.id);
+$('teacherTestWords').addEventListener('input',()=>wcAdminPicker.render());
+const wcV12Tab=wcOpenStudentTab;wcOpenStudentTab=function(name){wcV12Tab(name);if(name==='test')wcStudentPicker.render();};
+const wcV12Load=wcLoadStudentData;wcLoadStudentData=async function(){await wcV12Load();wcStudentPicker.render();};
+const wcV12Admin=openAdminSection;openAdminSection=function(id){wcV12Admin(id);if(id==='adminTestGenerator')wcAdminPicker.render();};
