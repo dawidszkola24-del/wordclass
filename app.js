@@ -2512,3 +2512,21 @@ function wcV14Open(role,mode){
  }
  const start=$('makeTest').onclick;$('makeTest').onclick=()=>{if(wcV14Mode.student==='quiz'){try{wcV14Pairs('student');}catch(e){return notice(e.message);}}start();};
 })();
+
+// V15 — uporządkowane, kolorowe panele; istniejące akcje pozostają bez zmian.
+(function wcV15Dashboard(){
+ const palettes=['#eee5ff','#ffe4ee','#dff4ff','#fff0ce','#dceeff','#ffe6d5','#e2f5d9','#fff4c2','#f3e3ff','#ffdfdf','#d8f5ef','#e5e9f4'];
+ function arrange(role,groups){
+  const root=$(role+'Tiles');const old=[...root.querySelectorAll('.dashboard-tile')];
+  root.classList.add('wc-v15-dashboard');root.replaceChildren();let index=0;
+  function section(title,items){const s=document.createElement('section');s.className='wc-v15-section';const h=wcEl('h3',title);const grid=wcEl('div');grid.className='wc-v15-grid';s.append(h,grid);root.append(s);for(const item of items){let b=old.find(x=>x.querySelector('strong')?.textContent===item[0]);if(b){old.splice(old.indexOf(b),1);}else{b=wcEl('button');b.type='button';b.className='dashboard-tile';b.disabled=true;b.innerHTML='<span class="tile-icon">'+item[2]+'</span><strong>'+item[0]+'</strong><small>W przygotowaniu — wymaga nowych uprawnień</small><span class="tile-arrow">Niedostępne</span>';}if(item[1])b.querySelector('strong').textContent=item[1];b.style.setProperty('--wc-tile-color',palettes[index++%palettes.length]);grid.append(b);}}
+  groups.forEach(g=>section(g[0],g[1]));if(old.length){section('Pozostałe funkcje',old.map(b=>[b.querySelector('strong').textContent]));}
+ }
+ arrange('admin',[
+ ['Zarządzanie szkołą',[['Konta uczniów','Uczniowie'],['Nauczyciele',null,'👨‍🏫'],['Rodzice',null,'👨‍👩‍👧'],['Oceny uczniów','Oceny']]],
+ ['Nauka i testy',[['Kartkówki'],['Sprawdziany'],['Biblioteka słownictwa'],['Notes zdań bez limitu','Notes zdań']]],
+ ['Administracja',[['Reset haseł'],['Akceptacja średniej'],['Moje klasy'],['Ustawienia',null,'⚙️']]]]);
+ arrange('student',[
+ ['Nauka i testy',[['Kartkówki'],['Sprawdziany'],['Biblioteka słownictwa'],['Mój notes']]],
+ ['Ćwiczenia i wyniki',[['Ćwiczenia'],['Sprawdziany online','Testy online'],['Moje oceny'],['3 formy czasowników']]]]);
+})();
