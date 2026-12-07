@@ -47,3 +47,6 @@ body{background:#f3f5fb;color:#24324a}header{background:linear-gradient(115deg,#
 
 /* V15: cztery kolorowe kafelki w rzędzie, dwa na telefonie. */
 .dashboard-tiles.wc-v15-dashboard{display:block;margin:20px 0!important}.wc-v15-dashboard.hidden{display:none!important}.wc-v15-section{margin:0 0 24px}.wc-v15-section h3{font-size:1.05rem;color:#44368c;margin:0 0 12px}.wc-v15-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.wc-v15-grid .dashboard-tile{background:linear-gradient(145deg,#fff 0%,var(--wc-tile-color) 85%);border:1px solid var(--wc-tile-color);min-width:0;min-height:165px;padding:16px;overflow-wrap:anywhere}.wc-v15-grid .dashboard-tile:disabled{opacity:.8;cursor:not-allowed;transform:none}.wc-v15-grid .dashboard-tile strong{font-size:1rem}.wc-v15-grid .dashboard-tile .tile-icon{font-size:2rem}@media(max-width:700px){.wc-v15-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.wc-v15-grid .dashboard-tile{padding:12px;min-height:145px}}
+
+/* V18: zabezpieczenie przed wyświetleniem starego panelu. */
+#wcTaskTiles,.wc-count-card,.wc-count-total{display:none!important}

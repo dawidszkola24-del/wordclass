@@ -2218,22 +2218,8 @@ async function wcNotesSave(){
 
 (function wcGuessPrintStyle(){const s=document.createElement('style');s.textContent='@media print {.wc-guess-actions{display:none!important}.wc-print-task input[aria-label^=\"Litera \"]{border:2px solid #111!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}';document.head.append(s);})();
 
-// Liczniki wspólne dla druku i publikacji.
-(function(){
- const wrap=$('wcTaskTiles'),grid=[...wrap.children].find(x=>x.style.display==='grid');
- grid.replaceChildren(); const total=wcEl('p');total.className='wc-count-total';total.style.fontWeight='bold';
- [...wrap.children].filter(x=>x.tagName==='P').forEach(x=>x.remove());
- wrap.prepend(wcEl('p','Ustaw liczbę zadań każdego rodzaju. 0 = pomiń.'));
- wrap.append(total);
- const old=$('teacherTestCount');old.readOnly=true;old.closest('label')?.style.setProperty('display','none');
- function sync(){old.value=wcSequence().length;total.textContent='Razem: '+old.value+' zadań w każdej grupie (maks. 50).';}
- wcTaskTypes.forEach(t=>{const card=wcEl('div');card.className='wc-count-card';card.style.cssText='padding:12px;border-radius:14px;background:'+t.bg+';color:'+t.color;
- card.append(wcEl('strong',t.icon+' '+t.name),wcEl('p',t.desc));const row=wcEl('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px';
- const minus=wcEl('button','−'),plus=wcEl('button','+'),num=wcEl('strong');minus.type=plus.type='button';minus.setAttribute('aria-label','Zmniejsz '+t.name);plus.setAttribute('aria-label','Zwiększ '+t.name);
- function paint(){num.textContent=wcCounts[t.id]||0;card.style.border=(wcCounts[t.id]?'3px solid '+t.color:'2px solid #ddd');sync();}
- function change(delta){if(delta>0&&wcSequence().length>=50)return;wcCounts[t.id]=Math.max(0,(wcCounts[t.id]||0)+delta);if(wcCounts[t.id])wcChosenTasks.add(t.id);else wcChosenTasks.delete(t.id);paint();}
- minus.onclick=()=>change(-1);plus.onclick=()=>change(1);row.append(minus,num,plus);card.append(row);grid.append(card);paint();});sync();
-})();
+// V18: bez liczników rodzajów zadań.
+$('teacherTestCount').closest('label').hidden=true;
 function wcOnlinePack(q){
  const out={type:q.type,question:q.question||'',instruction:q.instruction,answer:q.answer||''};
  if(q.choices)out.choices=q.choices;
@@ -2489,7 +2475,7 @@ function wcV14Open(role,mode){
  panel.querySelector('h3').textContent=quiz?'📝 Kartkówki':'📋 Sprawdziany';
  panel.querySelector('p').textContent=quiz?'Wybierz dokładnie 10 różnych słówek.':'Wybierz słówka i przygotuj sprawdzian.';
  if(admin){
-  $('wcTaskTiles').style.display='none';
+  $('wcTaskTiles')?.remove();
   wcTeacherGenerated=[];$('teacherTestPreview').replaceChildren();$('teacherPrintTests').disabled=true;
   $('teacherTestStatus').textContent='';
   openAdminSection('adminTestGenerator');
@@ -2561,6 +2547,6 @@ function wcV17Pairs(role){
  if(wcV14Mode[role]==='quiz' ? pairs.length!==10 : pairs.length<11)throw Error(wcV14Mode[role]==='quiz'?'Kartkówka: zaznacz dokładnie 10 słówek.':'Sprawdzian: zaznacz co najmniej 11 słówek.');
  return pairs;
 }
-$('wcTaskTiles').style.display='none';
+$('wcTaskTiles')?.remove();
 $('wcOnlineKind')?.closest('label')?.style.setProperty('display','none');
 $('wcPaperKind')?.closest('label')?.style.setProperty('display','none');
