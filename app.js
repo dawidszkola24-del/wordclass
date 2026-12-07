@@ -1956,10 +1956,11 @@ async function wcOnlinePublish() {
   const button=$('wcOnlinePublish'); button.disabled=true;
   try {
 
-    const pairs=wcV14Mode.admin==='quiz'?wcV14Pairs('admin'):wcSequence().every(t=>wcGrammarTypes.has(t)&&!wcOwnTenses.has(t))?[]:wcOnlineParsePairs();
+    const pairs=wcV17Pairs('admin');
     const start=$('wcOnlineFrom').value, end=$('wcOnlineTo').value;
     if (!start || !end) throw new Error('Ustaw datę i godzinę rozpoczęcia oraz zakończenia.');
-    const count=wcV14Mode.admin==='quiz'?10:Number($('teacherTestCount').value);
+    const count=pairs.length;
+    if(count>50)throw Error('Publikacja online obsługuje maksymalnie 50 słówek. Większy sprawdzian możesz wydrukować.');
     const chosen=wcStudents.filter(s=>String(s.class_id)===String($('wcOnlineClass').value)&&wcOnlineChosen.get(s.id)?.checked).map(s=>({student_id:s.id,group:wcOnlineChosen.get(s.id).group,term:wcOnlineChosen.get(s.id).term}));
     if(!chosen.length)throw Error('Zaznacz przynajmniej jednego ucznia.');
     const grades=wcGradeThresholds();
@@ -1968,7 +1969,7 @@ async function wcOnlinePublish() {
     const questions=Object.fromEntries(tests.map(t=>[t.group,t.questions.map(wcOnlinePack)]));
     const id=await wcOnlineRpc('wc_online_create_counted',{
       p_title:$('teacherTestTitle').value.trim()||'Sprawdzian z angielskiego',
-      p_kind:$('wcOnlineKind').value,
+      p_kind:count===10?'Test':'Egzamin',
       p_class_id:Number($('wcOnlineClass').value),
       p_start:new Date(start).toISOString(),p_end:new Date(end).toISOString(),
       p_minutes:Number($('wcOnlineMinutes').value),p_pairs:pairs,
@@ -2478,10 +2479,9 @@ function wcV14Pairs(role){
 }
 const wcV14OriginalGenerate=wcGenerateGroups;
 wcGenerateGroups=async function(groups){
- if(wcV14Mode.admin!=='quiz')return wcV14OriginalGenerate(groups);
  if(!groups.length)throw Error('Wybierz przynajmniej jedną grupę.');
- const pairs=wcV14Pairs('admin'),direction=$('teacherTestDirection').value;
- return groups.map(group=>({group,kind:'Kartkówka',title:$('teacherTestTitle').value.trim()||'Słownictwo angielskie',gradeThresholds:wcGradeThresholds(),questions:wcTeacherShuffle(pairs).map(p=>({...wcMakeTask('open',p,pairs,direction),instruction:'Przetłumacz podane słowo.',points:1}))}));
+ const pairs=wcV17Pairs('admin'),direction=$('teacherTestDirection').value;
+ return groups.map(group=>({group,kind:wcSelectionKind(pairs.length),title:$('teacherTestTitle').value.trim()||'Słownictwo angielskie',gradeThresholds:wcGradeThresholds(),questions:wcTeacherShuffle(pairs).map(p=>({...wcMakeTask('open',p,pairs,direction),instruction:'Przetłumacz podane słowo.',points:1}))}));
 };
 function wcV14Open(role,mode){
  wcV14Mode[role]=mode;const admin=role==='admin',quiz=mode==='quiz';
@@ -2489,7 +2489,7 @@ function wcV14Open(role,mode){
  panel.querySelector('h3').textContent=quiz?'📝 Kartkówki':'📋 Sprawdziany';
  panel.querySelector('p').textContent=quiz?'Wybierz dokładnie 10 różnych słówek.':'Wybierz słówka i przygotuj sprawdzian.';
  if(admin){
-  $('wcTaskTiles').style.display=quiz?'none':'';
+  $('wcTaskTiles').style.display='none';
   wcTeacherGenerated=[];$('teacherTestPreview').replaceChildren();$('teacherPrintTests').disabled=true;
   $('teacherTestStatus').textContent='';
   openAdminSection('adminTestGenerator');
@@ -2510,7 +2510,7 @@ function wcV14Open(role,mode){
   }catch(e){notice(e.message);}finally{load.disabled=false;}};
   document.querySelectorAll('.logout').forEach(b=>b.addEventListener('click',()=>panel.querySelector('.wc-v14-folders')?.remove()));
  }
- const start=$('makeTest').onclick;$('makeTest').onclick=()=>{if(wcV14Mode.student==='quiz'){try{wcV14Pairs('student');}catch(e){return notice(e.message);}}start();};
+ const start=$('makeTest').onclick;$('makeTest').onclick=()=>{try{wcV17Pairs('student');}catch(e){return notice(e.message);}start();};
 })();
 
 // V15 — uporządkowane, kolorowe panele; istniejące akcje pozostają bez zmian.
@@ -2554,3 +2554,13 @@ function wcV14Open(role,mode){
  for(const role of ['teacher','parent']){const card=make('article');card.className='choice-card';card.append(make('h2',role==='teacher'?'👨‍🏫 Nauczyciel':'👨‍👩‍👧 Rodzic'),button('Zaloguj się',()=>{openLogin(role);$('loginHeading').textContent=role==='teacher'?'Logowanie nauczyciela':'Logowanie rodzica';$('loginHelp').textContent='Wpisz adres e-mail i hasło.';}));document.querySelector('.choice-grid').append(card);}
  const oldLogin=login;login=async function(){if(!['teacher','parent'].includes(loginRole))return oldLogin();const role=loginRole;try{const a=check(await db.auth.signInWithPassword({email:$('loginName').value.trim(),password:$('loginPass').value}));const p=check(await db.from('wordclass_profiles').select('role,login,full_name').eq('id',a.user.id).single());if(p.role!==role)throw Error('Nieprawidłowa rola konta.');user={id:a.user.id,admin:false,role,login:p.login,full_name:p.full_name};await restricted(role);}catch(e){await db.auth.signOut();user=null;show('login');msg(e.message);}};$('signIn').onclick=login;
 })();
+
+// V17: jedno zaznaczone słówko = jedno pytanie.
+function wcV17Pairs(role){
+ const pairs=(role==='admin'?wcAdminPicker:wcStudentPicker).selected();
+ if(wcV14Mode[role]==='quiz' ? pairs.length!==10 : pairs.length<11)throw Error(wcV14Mode[role]==='quiz'?'Kartkówka: zaznacz dokładnie 10 słówek.':'Sprawdzian: zaznacz co najmniej 11 słówek.');
+ return pairs;
+}
+$('wcTaskTiles').style.display='none';
+$('wcOnlineKind')?.closest('label')?.style.setProperty('display','none');
+$('wcPaperKind')?.closest('label')?.style.setProperty('display','none');
